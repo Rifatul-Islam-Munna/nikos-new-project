@@ -1,0 +1,7 @@
+/* The unlayered global anchor reset otherwise overrides Tailwind utilities. */
+.admin-content a.text-white,
+.admin-content a.hover\:text-white:hover,
+.admin-content a.focus\:text-white:focus,
+.admin-content a.focus-visible\:text-white:focus-visible {
+  color: #fff;
+}

@@ -1,0 +1,2 @@
+import prisma from "@/lib/prisma";import BlogTagsEditor from "@/components/admin/blog/BlogTagsEditor";
+export default async function BlogTagsPage(){const tags=await prisma.blogTag.findMany({include:{_count:{select:{posts:true}}},orderBy:{name:"asc"}});return <BlogTagsEditor initialTags={tags.map(t=>({id:t.id,name:t.name,slug:t.slug,posts:t._count.posts}))}/>;}

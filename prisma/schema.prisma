@@ -1,0 +1,1198 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/**
+ * =========================================================
+ * ENUMS
+ * =========================================================
+ */
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum AdminStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  EDITOR
+}
+
+enum StorageProvider {
+  LOCAL
+  S3
+  R2
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  OTHER
+}
+
+enum LinkTarget {
+  SAME_TAB
+  NEW_TAB
+}
+
+enum VideoSourceType {
+  UPLOAD
+  YOUTUBE
+  VIMEO
+}
+
+enum InquiryStatus {
+  NEW
+  IN_PROGRESS
+  REPLIED
+  ARCHIVED
+}
+
+enum ChatStatus {
+  OPEN
+  CLOSED
+}
+
+enum ChatSender {
+  VISITOR
+  ADMIN
+}
+
+enum VisitorPresence {
+  ONLINE
+  OFFLINE
+}
+
+enum AnalyticsEventType {
+  PAGE_VIEW
+  CONTACT_SUBMIT
+  CHAT_START
+  CHAT_MESSAGE
+  PORTFOLIO_VIEW
+  STORY_VIEW
+  FILM_VIEW
+  FILM_PLAY
+  BLOG_VIEW
+  CTA_CLICK
+  OTHER
+}
+
+/**
+ * =========================================================
+ * ADMIN / AUTH
+ * =========================================================
+ */
+
+model AdminUser {
+  id           String      @id @default(cuid())
+  name         String?
+  username     String      @unique
+  email        String      @unique
+  passwordHash String
+  role         AdminRole   @default(SUPER_ADMIN)
+  status       AdminStatus @default(ACTIVE)
+
+  avatarUrl   String?
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  chatMessages ChatMessage[]
+
+  @@index([status])
+}
+
+/**
+ * =========================================================
+ * STATIC / LANDING PAGES
+ * =========================================================
+ */
+
+model Page {
+  id       String        @id @default(cuid())
+  key      String        @unique
+  title    String
+  slug     String        @unique
+  pageType String?
+  status   ContentStatus @default(PUBLISHED)
+
+  showInNav    Boolean @default(false)
+  showInFooter Boolean @default(false)
+  sortOrder    Int     @default(0)
+
+  sections PageSection[]
+  seo      PageSeo?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([sortOrder])
+}
+
+model PageSection {
+  id     String @id @default(cuid())
+  pageId String
+
+  key         String
+  label       String?
+  sectionType String?
+
+  enabled   Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  /**
+   * Stores section-specific structured content.
+   * Example:
+   * {
+   * "heading": "...",
+   * "description": "...",
+   * "buttonText": "...",
+   * "buttonUrl": "...",
+   * "image": {...}
+   * }
+   */
+  content Json?
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([pageId, key])
+  @@index([pageId, sortOrder])
+}
+
+/**
+ * =========================================================
+ * SEO
+ * =========================================================
+ */
+
+model PageSeo {
+  id     String @id @default(cuid())
+  pageId String @unique
+
+  seoTitle          String?
+  metaDescription   String? @db.Text
+  focusKeyword      String?
+  secondaryKeywords String? @db.Text
+
+  canonicalUrl String?
+
+  ogTitle       String?
+  ogDescription String? @db.Text
+  ogImageUrl    String?
+
+  twitterTitle       String?
+  twitterDescription String? @db.Text
+  twitterImageUrl    String?
+  twitterCard        String? @default("summary_large_image")
+
+  allowIndex        Boolean @default(true)
+  allowFollow       Boolean @default(true)
+  allowImageIndex   Boolean @default(true)
+  allowVideoPreview Boolean @default(true)
+  allowLargePreview Boolean @default(true)
+
+  schemaType       String?
+  customSchemaJson Json?
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model GlobalSeoSetting {
+  id String @id @default("global")
+
+  defaultTitle       String?
+  titleTemplate      String?
+  defaultDescription String? @db.Text
+  defaultKeywords    String? @db.Text
+
+  canonicalDomain String?
+
+  defaultOgTitle       String?
+  defaultOgDescription String? @db.Text
+  defaultOgImageUrl    String?
+
+  twitterCard    String? @default("summary_large_image")
+  twitterSite    String?
+  twitterCreator String?
+
+  siteName      String?
+  authorName    String?
+  publisherName String?
+
+  robotsIndex  Boolean @default(true)
+  robotsFollow Boolean @default(true)
+
+  googleVerification String?
+  bingVerification   String?
+  yandexVerification String?
+
+  sitemapEnabled Boolean @default(true)
+  robotsTxt      String? @db.Text
+
+  organizationSchema Json?
+  websiteSchema      Json?
+  customGlobalSchema Json?
+
+  serviceAreas     Json?
+  hreflangSettings Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/**
+ * =========================================================
+ * MEDIA LIBRARY
+ * =========================================================
+ */
+
+model Media {
+  id String @id @default(cuid())
+
+  filename     String
+  originalName String?
+  mediaType    MediaType @default(IMAGE)
+
+  url             String
+  storageProvider StorageProvider @default(LOCAL)
+  storagePath     String?
+
+  mimeType String?
+  fileSize Int?
+  width    Int?
+  height   Int?
+  duration Int?
+
+  altText String?
+  caption String? @db.Text
+
+  metadata Json?
+
+  portfolioImages PortfolioGalleryImage[]
+  storyImages     StoryGalleryImage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([mediaType])
+  @@index([storageProvider])
+  @@index([createdAt])
+}
+
+/**
+ * =========================================================
+ * PORTFOLIO
+ * =========================================================
+ */
+
+model PortfolioCategory {
+  id String @id @default(cuid())
+
+  name        String
+  slug        String  @unique
+  description String? @db.Text
+
+  coverImageUrl String?
+  coverAlt      String?
+
+  sortOrder Int           @default(0)
+  status    ContentStatus @default(PUBLISHED)
+
+  seoTitle        String?
+  metaDescription String? @db.Text
+  focusKeyword    String?
+  canonicalUrl    String?
+
+  items PortfolioItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([sortOrder])
+}
+
+model PortfolioItem {
+  id String @id @default(cuid())
+
+  title String
+  slug  String @unique
+
+  categoryId String?
+  category   PortfolioCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  shortDescription String? @db.Text
+  description      String? @db.Text
+
+  location  String?
+  eventDate DateTime?
+
+  coverImageUrl String?
+  coverAlt      String?
+
+  featured       Boolean @default(false)
+  showOnHomepage Boolean @default(false)
+
+  sortOrder Int           @default(0)
+  status    ContentStatus @default(PUBLISHED)
+
+  seoTitle          String?
+  metaDescription   String? @db.Text
+  focusKeyword      String?
+  secondaryKeywords String? @db.Text
+  canonicalUrl      String?
+
+  ogTitle       String?
+  ogDescription String? @db.Text
+  ogImageUrl    String?
+
+  twitterTitle       String?
+  twitterDescription String? @db.Text
+  twitterImageUrl    String?
+
+  allowIndex  Boolean @default(true)
+  allowFollow Boolean @default(true)
+
+  schemaType       String?
+  customSchemaJson Json?
+
+  gallery PortfolioGalleryImage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([featured])
+  @@index([showOnHomepage])
+  @@index([sortOrder])
+}
+
+model PortfolioGalleryImage {
+  id String @id @default(cuid())
+
+  portfolioId String
+  portfolio   PortfolioItem @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+
+  mediaId String?
+  media   Media?  @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+
+  imageUrl String
+  altText  String?
+  caption  String? @db.Text
+
+  linkUrl    String?
+  linkTarget LinkTarget @default(SAME_TAB)
+
+  sortOrder Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([portfolioId, sortOrder])
+  @@index([mediaId])
+}
+
+/**
+ * =========================================================
+ * STORIES
+ * =========================================================
+ */
+
+model StoryCategory {
+  id String @id @default(cuid())
+
+  name        String
+  slug        String  @unique
+  description String? @db.Text
+
+  coverImageUrl String?
+  coverAlt      String?
+
+  sortOrder Int           @default(0)
+  status    ContentStatus @default(PUBLISHED)
+
+  seoTitle        String?
+  metaDescription String? @db.Text
+  focusKeyword    String?
+  canonicalUrl    String?
+
+  stories Story[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([sortOrder])
+}
+
+model Story {
+  id String @id @default(cuid())
+
+  title String
+  slug  String @unique
+
+  categoryId String?
+  category   StoryCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  location  String?
+  eventDate DateTime?
+
+  shortStory   String? @db.Text
+  storyContent String? @db.Text
+
+  coverImageUrl String?
+  coverAlt      String?
+
+  galleryLayout  String? @default("masonry")
+  galleryColumns Int?    @default(3)
+  galleryGap     Int?    @default(16)
+
+  featured       Boolean @default(false)
+  showOnHomepage Boolean @default(false)
+
+  sortOrder Int           @default(0)
+  status    ContentStatus @default(PUBLISHED)
+
+  seoTitle          String?
+  metaDescription   String? @db.Text
+  focusKeyword      String?
+  secondaryKeywords String? @db.Text
+  canonicalUrl      String?
+
+  ogTitle       String?
+  ogDescription String? @db.Text
+  ogImageUrl    String?
+
+  twitterTitle       String?
+  twitterDescription String? @db.Text
+  twitterImageUrl    String?
+
+  allowIndex  Boolean @default(true)
+  allowFollow Boolean @default(true)
+
+  schemaType       String?
+  customSchemaJson Json?
+
+  gallery StoryGalleryImage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([featured])
+  @@index([showOnHomepage])
+  @@index([sortOrder])
+}
+
+model StoryGalleryImage {
+  id String @id @default(cuid())
+
+  storyId String
+  story   Story  @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  mediaId String?
+  media   Media?  @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+
+  imageUrl String
+  altText  String?
+  caption  String? @db.Text
+
+  linkType   String?    @default("none")
+  linkUrl    String?
+  linkTarget LinkTarget @default(SAME_TAB)
+
+  sortOrder Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([storyId, sortOrder])
+  @@index([mediaId])
+}
+
+/**
+ * =========================================================
+ * FILMS
+ * =========================================================
+ */
+
+model FilmCategory {
+  id String @id @default(cuid())
+
+  name        String
+  slug        String  @unique
+  description String? @db.Text
+
+  coverImageUrl String?
+  coverAlt      String?
+
+  sortOrder Int           @default(0)
+  status    ContentStatus @default(PUBLISHED)
+
+  seoTitle        String?
+  metaDescription String? @db.Text
+  focusKeyword    String?
+  canonicalUrl    String?
+
+  films Film[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([sortOrder])
+}
+
+model Film {
+  id String @id @default(cuid())
+
+  title    String
+  slug     String  @unique
+  subtitle String?
+
+  categoryId String?
+  category   FilmCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  description String? @db.Text
+
+  location  String?
+  eventDate DateTime?
+
+  coverImageUrl String?
+  coverAlt      String?
+
+  videoSource      VideoSourceType @default(UPLOAD)
+  videoUrl         String?
+  uploadedVideoUrl String?
+  videoDuration    Int?
+
+  autoplay        Boolean @default(false)
+  muted           Boolean @default(true)
+  loop            Boolean @default(false)
+  showControls    Boolean @default(true)
+  allowFullscreen Boolean @default(true)
+  preload         String? @default("metadata")
+
+  featured       Boolean @default(false)
+  showOnHomepage Boolean @default(false)
+
+  sortOrder Int           @default(0)
+  status    ContentStatus @default(PUBLISHED)
+
+  seoTitle          String?
+  metaDescription   String? @db.Text
+  focusKeyword      String?
+  secondaryKeywords String? @db.Text
+  canonicalUrl      String?
+
+  ogTitle       String?
+  ogDescription String? @db.Text
+  ogImageUrl    String?
+
+  twitterTitle       String?
+  twitterDescription String? @db.Text
+  twitterImageUrl    String?
+
+  allowIndex        Boolean @default(true)
+  allowFollow       Boolean @default(true)
+  allowVideoPreview Boolean @default(true)
+
+  schemaType       String?
+  customSchemaJson Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([featured])
+  @@index([showOnHomepage])
+  @@index([sortOrder])
+}
+
+/**
+ * =========================================================
+ * BLOG / JOURNAL
+ * =========================================================
+ */
+
+model BlogCategory {
+  id String @id @default(cuid())
+
+  name        String
+  slug        String  @unique
+  description String? @db.Text
+
+  sortOrder Int           @default(0)
+  status    ContentStatus @default(PUBLISHED)
+
+  seoTitle        String?
+  metaDescription String? @db.Text
+  focusKeyword    String?
+  canonicalUrl    String?
+
+  posts BlogPost[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([sortOrder])
+}
+
+model BlogTag {
+  id String @id @default(cuid())
+
+  name String
+  slug String @unique
+
+  posts BlogPost[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model BlogPost {
+  id String @id @default(cuid())
+
+  title String
+  slug  String @unique
+
+  excerpt String? @db.Text
+  content String? @db.Text
+
+  authorName String? @default("Nikos Arvanitidis")
+
+  categoryId String?
+  category   BlogCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  tags BlogTag[]
+
+  coverImageUrl String?
+  coverAlt      String?
+
+  featured       Boolean @default(false)
+  showOnHomepage Boolean @default(false)
+
+  status      ContentStatus @default(DRAFT)
+  publishedAt DateTime?
+  scheduledAt DateTime?
+
+  sortOrder Int @default(0)
+
+  seoTitle          String?
+  metaDescription   String? @db.Text
+  focusKeyword      String?
+  secondaryKeywords String? @db.Text
+  canonicalUrl      String?
+
+  ogTitle       String?
+  ogDescription String? @db.Text
+  ogImageUrl    String?
+
+  twitterTitle       String?
+  twitterDescription String? @db.Text
+  twitterImageUrl    String?
+
+  allowIndex  Boolean @default(true)
+  allowFollow Boolean @default(true)
+
+  schemaType       String? @default("BlogPosting")
+  customSchemaJson Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([publishedAt])
+  @@index([featured])
+}
+
+/**
+ * =========================================================
+ * FAQ
+ * =========================================================
+ */
+
+model FaqCategory {
+  id String @id @default(cuid())
+
+  name String
+  slug String @unique
+
+  sortOrder Int           @default(0)
+  status    ContentStatus @default(PUBLISHED)
+
+  faqs Faq[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sortOrder])
+}
+
+model Faq {
+  id String @id @default(cuid())
+
+  question String
+  answer   String @db.Text
+
+  categoryId String?
+  category   FaqCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  sortOrder Int           @default(0)
+  status    ContentStatus @default(PUBLISHED)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([sortOrder])
+}
+
+/**
+ * =========================================================
+ * TESTIMONIALS
+ * =========================================================
+ */
+
+model Testimonial {
+  id String @id @default(cuid())
+
+  clientName  String
+  location    String?
+  testimonial String  @db.Text
+
+  imageUrl String?
+  imageAlt String?
+
+  featured  Boolean       @default(false)
+  sortOrder Int           @default(0)
+  status    ContentStatus @default(PUBLISHED)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([featured])
+  @@index([status])
+  @@index([sortOrder])
+}
+
+/**
+ * =========================================================
+ * AWARDS
+ * =========================================================
+ */
+
+model Award {
+  id String @id @default(cuid())
+
+  name String
+  year String?
+
+  logoUrl String?
+  logoAlt String?
+
+  websiteUrl String?
+  linkTarget LinkTarget @default(NEW_TAB)
+  noFollow   Boolean    @default(false)
+
+  featured  Boolean       @default(true)
+  sortOrder Int           @default(0)
+  status    ContentStatus @default(PUBLISHED)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([featured])
+  @@index([status])
+  @@index([sortOrder])
+}
+
+/**
+ * =========================================================
+ * CONTACT INQUIRIES
+ * =========================================================
+ */
+
+model Inquiry {
+  id String @id @default(cuid())
+
+  name  String
+  email String
+  phone String?
+
+  eventDate DateTime?
+  location  String?
+  eventType String?
+
+  message String @db.Text
+
+  status     InquiryStatus @default(NEW)
+  adminNotes String?       @db.Text
+
+  ipAddress String?
+  userAgent String?
+  referrer  String?
+
+  submittedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+  @@index([submittedAt])
+  @@index([email])
+}
+
+/**
+ * =========================================================
+ * DIRECT LIVE CHAT
+ * =========================================================
+ */
+
+model ChatConversation {
+  id String @id @default(cuid())
+
+  visitorName  String?
+  visitorEmail String?
+
+  visitorId   String?
+  country     String?
+  currentPage String?
+
+  presence VisitorPresence @default(OFFLINE)
+  status   ChatStatus      @default(OPEN)
+
+  unreadCount Int @default(0)
+
+  lastMessage   String?   @db.Text
+  lastMessageAt DateTime?
+
+  messages ChatMessage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([presence])
+  @@index([lastMessageAt])
+}
+
+model ChatMessage {
+  id String @id @default(cuid())
+
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  sender  ChatSender
+  message String     @db.Text
+
+  adminUserId String?
+  adminUser   AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+
+  isRead Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([isRead])
+}
+
+/**
+ * =========================================================
+ * ANALYTICS
+ * =========================================================
+ */
+
+model VisitorSession {
+  id String @id @default(cuid())
+
+  visitorId String?
+  sessionId String  @unique
+
+  ipHash  String?
+  country String?
+  city    String?
+
+  deviceType      String?
+  browser         String?
+  operatingSystem String?
+
+  source   String?
+  medium   String?
+  campaign String?
+  referrer String?
+
+  landingPage String?
+
+  startedAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  events AnalyticsEvent[]
+
+  @@index([country])
+  @@index([deviceType])
+  @@index([source])
+  @@index([startedAt])
+}
+
+model AnalyticsEvent {
+  id String @id @default(cuid())
+
+  sessionId String?
+  session   VisitorSession? @relation(fields: [sessionId], references: [sessionId], onDelete: SetNull)
+
+  visitorId String?
+
+  eventType AnalyticsEventType @default(PAGE_VIEW)
+  eventName String?
+
+  pagePath  String?
+  pageTitle String?
+
+  country    String?
+  deviceType String?
+  source     String?
+
+  metadata Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([eventType])
+  @@index([pagePath])
+  @@index([country])
+  @@index([createdAt])
+}
+
+/**
+ * =========================================================
+ * SITE SETTINGS
+ * =========================================================
+ */
+
+model SiteSetting {
+  id String @id @default("site")
+
+  siteName         String? @default("Nikos Arvanitidis Photography")
+  photographerName String? @default("Nikos Arvanitidis")
+
+  phone     String?
+  phoneHref String?
+  email     String?
+  emailHref String?
+  address   String?
+
+  textLogoEnabled   Boolean @default(true)
+  textLogoPrimary   String?
+  textLogoSecondary String?
+
+  mainLogoUrl   String?
+  lightLogoUrl  String?
+  darkLogoUrl   String?
+  stickyLogoUrl String?
+  mobileLogoUrl String?
+  footerLogoUrl String?
+
+  faviconUrl        String?
+  appleTouchIconUrl String?
+
+  facebookUrl  String?
+  instagramUrl String?
+
+  footerText    String? @db.Text
+  copyrightText String?
+
+  stickyHeaderEnabled    Boolean @default(true)
+  stickyHeaderOffset     Int     @default(20)
+  stickyHeaderBackground String?
+
+  defaultOgImageUrl  String?
+  defaultCtaImageUrl String?
+
+  extraSettings Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/**
+ * =========================================================
+ * STORAGE SETTINGS
+ * =========================================================
+ */
+
+model StorageSetting {
+  id String @id @default("storage")
+
+  activeProvider StorageProvider @default(LOCAL)
+
+  localBasePath    String?
+  localImageFolder String?
+  localVideoFolder String?
+  localMediaFolder String?
+
+  s3AccessKeyEncrypted String?
+  s3SecretKeyEncrypted String?
+  s3Region             String?
+  s3Bucket             String?
+  s3PublicUrl          String?
+  s3CdnUrl             String?
+  s3Prefix             String?
+
+  r2AccountId          String?
+  r2AccessKeyEncrypted String?
+  r2SecretKeyEncrypted String?
+  r2Bucket             String?
+  r2Endpoint           String?
+  r2PublicUrl          String?
+  r2CdnUrl             String?
+  r2Prefix             String?
+
+  imageWebpEnabled Boolean @default(true)
+  imageAvifEnabled Boolean @default(false)
+  preserveOriginal Boolean @default(true)
+  stripMetadata    Boolean @default(true)
+
+  maxImageWidth    Int?
+  imageQuality     Int? @default(85)
+  maxImageUploadMb Int? @default(20)
+  maxVideoUploadMb Int? @default(500)
+
+  allowedImageFormats Json?
+  allowedVideoFormats Json?
+
+  extraSettings Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/**
+ * =========================================================
+ * EMAIL SETTINGS
+ * =========================================================
+ */
+
+model EmailSetting {
+  id String @id @default("email")
+
+  smtpEnabled        Boolean @default(false)
+  smtpHost           String?
+  smtpPort           Int?
+  smtpEncryption     String?
+  smtpAuthentication Boolean @default(true)
+
+  smtpUsername          String?
+  smtpPasswordEncrypted String?
+
+  fromName     String?
+  fromEmail    String?
+  replyToName  String?
+  replyToEmail String?
+
+  adminNotificationsEnabled Boolean @default(true)
+  notificationEmail         String?
+  adminSubject              String?
+  adminTemplate             String? @db.Text
+
+  autoReplyEnabled  Boolean @default(true)
+  autoReplySubject  String?
+  autoReplyTemplate String? @db.Text
+
+  chatNotificationsEnabled  Boolean @default(false)
+  chatNotificationEmail     String?
+  unreadChatReminderMinutes Int?
+
+  htmlEmailEnabled          Boolean @default(true)
+  plainTextFallbackEnabled  Boolean @default(true)
+  emailLoggingEnabled       Boolean @default(true)
+  failedEmailLoggingEnabled Boolean @default(true)
+  retryFailedEmails         Boolean @default(false)
+
+  extraSettings Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/**
+ * =========================================================
+ * INTEGRATIONS
+ * =========================================================
+ */
+
+model IntegrationSetting {
+  id String @id @default("integrations")
+
+  googleAnalyticsEnabled Boolean @default(false)
+  googleAnalyticsId      String?
+
+  googleTagManagerEnabled Boolean @default(false)
+  googleTagManagerId      String?
+
+  metaPixelEnabled Boolean @default(false)
+  metaPixelId      String?
+
+  googleVerification    String?
+  bingVerification      String?
+  yandexVerification    String?
+  pinterestVerification String?
+
+  recaptchaEnabled         Boolean @default(false)
+  recaptchaVersion         String?
+  recaptchaSiteKey         String?
+  recaptchaSecretEncrypted String?
+  recaptchaMinimumScore    Float?
+
+  googleMapsEnabled      Boolean @default(false)
+  googleMapsKeyEncrypted String?
+  defaultLatitude        Float?
+  defaultLongitude       Float?
+  defaultMapAddress      String?
+
+  whatsappEnabled      Boolean @default(false)
+  whatsappNumber       String?
+  whatsappMessage      String? @db.Text
+  whatsappPosition     String?
+  whatsappBottomOffset Int?
+
+  facebookUrl       String?
+  instagramUrl      String?
+  instagramUsername String?
+
+  headScripts      String? @db.Text
+  bodyStartScripts String? @db.Text
+  bodyEndScripts   String? @db.Text
+
+  requireAnalyticsConsent Boolean @default(false)
+  requireMarketingConsent Boolean @default(false)
+  rememberConsent         Boolean @default(true)
+
+  extraSettings Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

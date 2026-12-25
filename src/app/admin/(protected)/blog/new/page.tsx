@@ -1,0 +1,2 @@
+import BlogForm from "@/components/admin/blog/BlogForm";import prisma from "@/lib/prisma";
+export default async function NewBlogPage(){const [categories,tags]=await Promise.all([prisma.blogCategory.findMany({orderBy:{sortOrder:"asc"}}),prisma.blogTag.findMany({orderBy:{name:"asc"}})]);return <BlogForm mode="create" categories={categories.map(c=>({id:c.id,name:c.name}))} tags={tags.map(t=>({id:t.id,name:t.name}))}/>;}

@@ -1,0 +1,9 @@
+export const filmFieldNames: Record<string, string> = {
+  "Video Duration (seconds)":"videoDuration","Preload":"preload","Autoplay":"autoplay","Muted Autoplay":"muted","Loop Video":"loop","Show Controls":"showControls","Allow Fullscreen":"allowFullscreen","Video Preview":"allowVideoPreview","Film Title": "title", "Slug": "slug", "Category": "categoryId", "Subtitle":"subtitle", "Description":"description", "Location": "location", "Event Date": "eventDate", "Sort Order": "sortOrder", "Status": "status", "Featured": "featured", "Show On Homepage": "showOnHomepage", "SEO Title": "seoTitle", "Focus Keyword": "focusKeyword", "Meta Description": "metaDescription", "Secondary Keywords": "secondaryKeywords", "Canonical URL": "canonicalUrl", "OG Title": "ogTitle", "OG Description": "ogDescription", "Twitter Title": "twitterTitle", "Twitter Description": "twitterDescription", "Index": "allowIndex", "Follow": "allowFollow", "Schema Type": "schemaType", "Custom Schema JSON": "customSchemaJson",
+};
+export const defaultFilmItem = {
+  title: "", slug: "", categoryId: "", subtitle: "", description: "", location: "", eventDate: "", coverImageUrl: "", coverAlt: "", featured: false, showOnHomepage: false, sortOrder: "0", status: "draft", seoTitle: "", metaDescription: "", focusKeyword: "", secondaryKeywords: "", canonicalUrl: "", ogTitle: "", ogDescription: "", ogImageUrl: "", twitterTitle: "", twitterDescription: "", twitterImageUrl: "", allowIndex: true, allowFollow: true, schemaType: "VideoObject", customSchemaJson: "",
+};
+
+export const filmVideoDefaults={videoSource:"UPLOAD",videoUrl:"",uploadedVideoUrl:"",videoDuration:"",autoplay:false,muted:true,loop:false,showControls:true,allowFullscreen:true,preload:"metadata",allowVideoPreview:true};
+export type FilmEditorData=typeof defaultFilmItem & typeof filmVideoDefaults & {id?:string};

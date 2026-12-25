@@ -1,0 +1,104 @@
+# Nikos Photography
+
+Next.js photography website and CMS with PostgreSQL, Prisma, local/S3/R2 uploads, and SMTP email.
+
+## Environment
+
+Copy `.env.example` to `.env` and fill in the values before starting:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+On macOS/Linux, use `cp .env.example .env`.
+
+- Set `POSTGRES_PASSWORD`, then put the same password in both database URLs. URL-encode special characters in URL passwords. Keep the database name and username in the URLs consistent with `POSTGRES_DB` and `POSTGRES_USER`.
+- Generate three separate secrets for `ADMIN_SESSION_SECRET`, `SMTP_ENCRYPTION_KEY`, and `STORAGE_ENCRYPTION_KEY` by running this command once per value:
+
+  ```sh
+  node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+  ```
+
+- Set `ADMIN_INITIAL_USERNAME`, `ADMIN_INITIAL_EMAIL`, and a strong `ADMIN_INITIAL_PASSWORD` for the first seed.
+- Configure SMTP and dashboard-managed storage credentials in the admin dashboard. Keep the encryption keys stable so stored credentials remain readable.
+
+`.env.example` contains no real secrets and can be committed. `.env` is ignored by Git and Docker.
+
+## Cloudflare R2 through environment variables
+
+Set these four values in your private `.env` to use R2 automatically:
+
+```dotenv
+STORAGE_S3_URL=https://YOUR_ACCOUNT_ID.eu.r2.cloudflarestorage.com/gallarista
+STORAGE_ACCESS_KEY=YOUR_NEW_ACCESS_KEY_ID
+STORAGE_SECRET_KEY=YOUR_NEW_SECRET_ACCESS_KEY
+STORAGE_PUBLIC_URL=https://pub-YOUR_PUBLIC_ID.r2.dev
+```
+
+Use plain URLs, without escaped colons or trailing backslashes. `STORAGE_S3_URL` includes the bucket name; the app separates it from the API endpoint and preserves the EU jurisdiction. Default and FedRAMP endpoints are supported too. See [Cloudflare R2 authentication](https://developers.cloudflare.com/r2/api/tokens/).
+
+Enable public access for the bucket using an `r2.dev` URL or a custom domain, then set that bucket's public base URL in `STORAGE_PUBLIC_URL`, without `/uploads`. Cloudflare provides `r2.dev` for development; use a custom domain for production. See [R2 public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/).
+
+Uploads go under `uploads/`; gallery URLs and the Next.js image allowlist use `STORAGE_PUBLIC_URL` automatically. Restart the local server or rebuild the Docker web image after changing the public URL. Access keys and secrets are provided only at runtime and never passed as Docker build arguments.
+
+The four environment variables override the dashboard storage provider. The dashboard displays the active R2 destination without returning credentials, and Test Connection checks that destination. Remove all four variables to return to dashboard-managed storage. Partial configuration rejects uploads instead of silently switching to local storage.
+
+For direct browser uploads, add a bucket CORS policy using [docs/r2-cors.example.json](docs/r2-cors.example.json), replacing `https://example.com` with your site's origin. Include the localhost origin only during development. See [R2 CORS configuration](https://developers.cloudflare.com/r2/buckets/cors/).
+
+For R2 configured through the dashboard instead, set `R2_IMAGE_UPLOADS_URL` to the public HTTPS URL ending in the exact `/uploads` directory (including any storage prefix). Rebuild the image after changing it.
+
+## Docker Compose
+
+Requires Docker with the Compose plugin, using Linux containers.
+
+After configuring `.env`, start the app:
+
+```sh
+docker compose up -d --build
+```
+
+Compose starts PostgreSQL, waits for it to become healthy, applies Prisma migrations, then starts the website on [http://localhost:3000](http://localhost:3000).
+
+For a fresh database, create the admin account and sample content once:
+
+```sh
+docker compose --profile tools run --build --rm seed
+```
+
+Sign in at [http://localhost:3000/admin/login](http://localhost:3000/admin/login) with the initial credentials. The seed updates the matching admin password and some sample content when rerun; use it only for initial setup. Remove `ADMIN_INITIAL_PASSWORD` from `.env` afterward.
+
+PostgreSQL data and local uploads use named volumes and survive container replacement. Back up both volumes. `docker compose down` keeps them; `docker compose down -v` deletes them. Existing uploaded files in the image populate a new uploads volume only on its first use.
+
+For a public deployment, serve the app through an HTTPS reverse proxy. Admin cookies require HTTPS in production. Set the public site URL in the admin SEO settings.
+
+## Dockerfile with an existing database
+
+Set both database URLs to a PostgreSQL host reachable from containers (`localhost` points to the container itself). On Docker Desktop, use `host.docker.internal` for a database on your computer. Pass secrets only at runtime.
+
+```sh
+docker build --target tooling -t nikos-photography-tools .
+docker run --rm --env-file .env nikos-photography-tools
+# Fresh database only:
+docker run --rm --env-file .env nikos-photography-tools npm run db:seed
+docker build -t nikos-photography .
+docker run -d --name nikos-photography --restart unless-stopped --env-file .env -p 3000:3000 -v nikos_uploads:/app/public/uploads nikos-photography
+```
+
+For environment-managed R2, include `--build-arg STORAGE_PUBLIC_URL=https://images.example.com` in the web image build command, matching `.env`. Compose supplies this automatically. For dashboard-managed R2, use `--build-arg R2_IMAGE_UPLOADS_URL=https://images.example.com/uploads` instead.
+
+The production image runs as a non-root user and contains the standalone Next.js server, static assets, and public files. Database tooling is available separately through the `tooling` build target. See the [Next.js standalone documentation](https://nextjs.org/docs/app/api-reference/config/next-config-js/output) and [Prisma config reference](https://www.prisma.io/docs/orm/v7/reference/prisma-config-reference).
+
+## Local development
+
+Requires Node.js 22.12+ and PostgreSQL. Configure `.env` with database URLs reachable from your computer (usually `localhost` rather than the Compose service name `db`).
+
+```sh
+npm ci
+npm run db:generate
+npm run db:migrate
+# Fresh database only:
+npm run db:seed
+npm run dev
+```
+
+For a local production build, run `npm run build`, then `npm start`. Docker enables standalone output automatically; local builds retain the normal Next.js start command.
