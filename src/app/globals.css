@@ -1,9 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  /* Temporary system stacks: no matching local font files are bundled. */
-  --font-serif: Georgia, "Times New Roman", serif;
-  --font-sans: Arial, Helvetica, sans-serif;
+  --font-serif: var(--font-cormorant-garamond), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-montserrat), Arial, Helvetica, sans-serif;
 
   --background: #ebe7e3;
   --surface: #f5f2ee;
@@ -51,7 +50,8 @@ h3,
 h4,
 h5,
 h6,
-.serif {
+.serif,
+[class~="font-[var(--font-serif)]"] {
   font-family: var(--font-serif), Georgia, serif;
   font-weight: 400;
 }
