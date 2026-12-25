@@ -20,7 +20,11 @@ for (const r2UploadsUrl of r2UploadsUrls) {
 const nextConfig: NextConfig = {
   ...(process.env.DOCKER_BUILD === "1" ? { output: "standalone" as const } : {}),
   ...(r2Images.length ? { images: { remotePatterns: r2Images } } : {}),
-  /* config options here */
+  experimental: {
+    serverActions: {
+      allowedOrigins: ["nikosarvanitidis.com"],
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -45,7 +45,7 @@ Uploads go under `uploads/`; gallery URLs and the Next.js image allowlist use `S
 
 The four environment variables override the dashboard storage provider. The dashboard displays the active R2 destination without returning credentials, and Test Connection checks that destination. Remove all four variables to return to dashboard-managed storage. Partial configuration rejects uploads instead of silently switching to local storage.
 
-For direct browser uploads, add a bucket CORS policy using [docs/r2-cors.example.json](docs/r2-cors.example.json), replacing `https://example.com` with your site's origin. Include the localhost origin only during development. See [R2 CORS configuration](https://developers.cloudflare.com/r2/buckets/cors/).
+For direct browser uploads, apply [docs/r2-cors.example.json](docs/r2-cors.example.json) to the R2 bucket. It allows `https://nikosarvanitidis.com`; add `http://localhost:3000` only during development. Changing the example file does not update the bucket's live policy. See [R2 CORS configuration](https://developers.cloudflare.com/r2/buckets/cors/).
 
 For R2 configured through the dashboard instead, set `R2_IMAGE_UPLOADS_URL` to the public HTTPS URL ending in the exact `/uploads` directory (including any storage prefix). Rebuild the image after changing it.
 
@@ -71,7 +71,9 @@ Sign in at [http://localhost:3000/admin/login](http://localhost:3000/admin/login
 
 PostgreSQL data and local uploads use named volumes and survive container replacement. Back up both volumes. `docker compose down` keeps them; `docker compose down -v` deletes them. Existing uploaded files in the image populate a new uploads volume only on its first use.
 
-For a public deployment, serve the app through an HTTPS reverse proxy. Admin cookies require HTTPS in production. Set the public site URL in the admin SEO settings.
+For a public deployment, serve the app at `https://nikosarvanitidis.com/` through an HTTPS reverse proxy. Admin cookies require HTTPS in production. Set the same public site URL in the admin SEO settings.
+
+Visitor and admin chat explicitly trust the public HTTPS origin even when the proxy forwards requests to an internal HTTP address. Server Actions also allow `nikosarvanitidis.com` for contact and admin forms behind the proxy. Other origins still require the existing same-origin checks. Forward the public host and protocol through `X-Forwarded-Host` and `X-Forwarded-Proto`. Rebuild and redeploy the web image after changing these code allowlists.
 
 ## Dockerfile with an existing database
 
