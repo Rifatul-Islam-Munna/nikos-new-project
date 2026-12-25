@@ -11,10 +11,11 @@ import {
   VideoSourceType,
 } from "../src/generated/prisma/client";
 
-const DATABASE_URL = process.env.DATABASE_DIRECT_URL;
+const DATABASE_URL =
+  process.env.DATABASE_DIRECT_URL?.trim() || process.env.DATABASE_URL?.trim();
 
 if (!DATABASE_URL) {
-  throw new Error("DATABASE_DIRECT_URL is missing from .env");
+  throw new Error("Set DATABASE_URL or DATABASE_DIRECT_URL before running the seed.");
 }
 
 const adapter = new PrismaPg({
